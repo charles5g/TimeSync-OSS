@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+ROOT=${TIMESYNC_ROOT:-}; ROOT=${ROOT%/}
+user=${INSTALL_USER:-$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)}
+fail() {
+  msg="$1"
+  echo "$msg" >&2
+  if [ "${TIMESYNC_NO_DIALOG:-0}" != 1 ] && [ -n "$user" ] && [ "$user" != root ]; then
+    if [ "$user" = "$(id -un)" ]; then /usr/bin/osascript -e "display dialog \"$msg\" buttons {\"好\"} default button 1" >/dev/null 2>&1 || true
+    else /usr/bin/sudo -u "$user" /usr/bin/osascript -e "display dialog \"$msg\" buttons {\"好\"} default button 1" >/dev/null 2>&1 || true; fi
+  fi
+  exit 1
+}
+major=$(sw_vers -productVersion 2>/dev/null || true)
+major=${major%%.*}
+if [[ ! "$major" =~ ^[0-9]+$ ]] || (( 10#$major < 13 )) ||
+   [[ $(sysctl -n hw.optional.arm64 2>/dev/null || true) != 1 ]]; then
+  fail 'TimeSync 需要搭载 Apple 芯片且运行 macOS 13 或更新版本的 Mac。'
+fi
+[ -n "$user" ] && [ "$user" != root ] || fail '无法确定当前登录用户，请登录后重试安装。'
+PGREP=${TIMESYNC_PGREP:-pgrep}
+if "$PGREP" -f '/TimeSync[.]app/Contents/MacOS/TimeSync([[:space:]]|$)' >/dev/null 2>&1 || "$PGREP" -x TimeSync >/dev/null 2>&1; then
+  fail '检测到 TimeSync 正在运行，请先退出后再安装。'
+fi
+if "$PGREP" -f '/Contents/MacOS/Adobe Premiere Pro' >/dev/null 2>&1; then fail '检测到 Premiere 正在运行，请先退出后再安装 TimeSync。'; fi
+if "$PGREP" -f '/DaVinci Resolve.app/Contents/MacOS/Resolve' >/dev/null 2>&1; then fail '检测到达芬奇正在运行，请先退出后再安装 TimeSync。'; fi
+rm -rf "$ROOT/Library/Application Support/TimeSync" "$ROOT/Library/Application Support/Adobe/CEP/extensions/TimeSync" "$ROOT/Library/Application Support/Blackmagic Design/DaVinci Resolve/Workflow Integration Plugins/com.timesync.resolve"

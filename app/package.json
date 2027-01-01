@@ -1,0 +1,8 @@
+{
+  "name": "timesync",
+  "productName": "TimeSync",
+  "version": "2.0.7",
+  "private": true,
+  "license": "MIT",
+  "main": "main.js"
+}

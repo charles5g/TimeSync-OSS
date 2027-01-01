@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BlackmagicDesign>
+    <Plugin>
+        <Id>com.timesync.resolve</Id>
+        <Name>TimeSync</Name>
+        <Version>2.0.7</Version>
+        <Description>TimeSync</Description>
+        <FilePath>main.js</FilePath>
+    </Plugin>
+</BlackmagicDesign>

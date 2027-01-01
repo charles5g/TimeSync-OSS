@@ -1,0 +1,16 @@
+#!/bin/bash
+set -euo pipefail
+ROOT=${TIMESYNC_ROOT:-}; ROOT=${ROOT%/}
+resolve="$ROOT/Library/Application Support/Blackmagic Design/DaVinci Resolve/Workflow Integration Plugins/com.timesync.resolve"
+sample="$ROOT/Library/Application Support/Blackmagic Design/DaVinci Resolve/Developer/Workflow Integrations/Examples/SamplePromisePlugin/WorkflowIntegration.node"
+user=${INSTALL_USER:-$(/usr/bin/stat -f %Su /dev/console 2>/dev/null || true)}
+[ -n "$user" ] && [ "$user" != root ] || { echo '无法确定当前登录用户，安装失败。' >&2; exit 1; }
+home=${INSTALL_HOME:-$(dscl . -read "/Users/$user" NFSHomeDirectory 2>/dev/null | awk '{print $2}')}; [ -n "$home" ] || { echo '无法确定当前登录用户的家目录，安装失败。' >&2; exit 1; }
+run_user() { if [ "$user" = "$(id -un)" ]; then "$@"; else /usr/bin/sudo -u "$user" "$@"; fi; }
+engine="$ROOT/Library/Application Support/TimeSync/engine/timesync"
+if ! run_user "$engine" selftest; then msg='TimeSync 暖机失败，请检查引擎运行环境。'; echo "$msg" >&2; if [ "${TIMESYNC_NO_DIALOG:-0}" != 1 ]; then run_user /usr/bin/osascript -e "display dialog \"$msg\" buttons {\"好\"} default button 1" >/dev/null 2>&1 || true; fi; exit 1; fi
+if [ -f "$resolve/manifest.xml" ] && [ -f "$sample" ]; then cp "$sample" "$resolve/WorkflowIntegration.node"; else rm -rf "$resolve"; fi
+old="$home/Library/Application Support/Adobe/CEP/extensions/TimeSync"
+manifest="$old/CSXS/manifest.xml"
+if [ -f "$manifest" ] && /usr/bin/grep -q 'ExtensionBundleId="local.timesync.pr"' "$manifest"; then mkdir -p "$home/.Trash"; mv "$old" "$home/.Trash/TimeSync-1.0-$(date +%s)"; fi
+for v in 11 12; do run_user "${TIMESYNC_DEFAULTS:-/usr/bin/defaults}" write "com.adobe.CSXS.$v" PlayerDebugMode 1; done

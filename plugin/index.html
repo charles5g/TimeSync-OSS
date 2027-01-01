@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TimeSync</title>
+<link rel="stylesheet" href="workbench.css?v=stage1">
+</head>
+<body>
+<header class="work-head">
+  <h1>TimeSync</h1>
+  <p id="context">多机位声音同步</p>
+</header>
+<main>
+  <section class="card folder-workflow" id="folder-workflow" aria-labelledby="folder-title">
+    <h2 id="folder-title">让声音帮你对齐</h2>
+    <ol class="steps" aria-label="同步步骤">
+      <li id="folder-step-1">① 选素材</li>
+      <li id="folder-step-2">② 选机位</li>
+      <li id="folder-step-3">③ 看分段</li>
+      <li id="folder-step-4">④ 同步</li>
+    </ol>
+    <details id="folder-source-step" open>
+      <summary id="folder-source-summary">素材文件夹</summary>
+      <div id="drop-zone" class="drop" role="region" aria-label="把素材文件夹拖到这里">
+        <div class="drop-picture" aria-hidden="true"><i></i><i></i><i></i></div>
+        <strong>把素材文件夹拖进来</strong>
+        <button id="pick-folder" class="primary" type="button">选择文件夹…</button>
+      </div>
+    </details>
+    <details id="folder-selection" open hidden>
+      <summary id="folder-choice-summary">机位选择</summary>
+      <div class="folder-choice-actions"><button id="folder-select-all" type="button">全选机位</button><button id="folder-select-none" type="button">全不选</button></div>
+      <div id="folder-choices" class="folder-choices"></div>
+      <details id="folder-other-group"><summary>其他文件夹</summary><div id="folder-other-choices" class="folder-choices"></div></details>
+      <button id="quick-sync" class="big-action primary" type="button">一键同步</button>
+      <button id="scan-selected" class="quiet" type="button">先看分段和名称</button>
+    </details>
+    <details id="folder-result" open hidden>
+      <summary>分段和名称</summary>
+      <p id="folder-summary" class="summary"></p>
+      <div class="gap-row">
+        <label for="gap-minutes">停拍超过</label>
+        <input id="gap-minutes" type="number" min="1" max="720" step="5" value="30">
+        <span>分钟算新时段</span>
+        <button id="rescan" type="button">重新扫描分段</button>
+      </div>
+      <ol id="segment-list" class="segments"></ol>
+      <p id="folder-notes" class="hint"></p>
+    </details>
+    <button id="folder-sync" class="big-action" type="button" hidden>同步并生成序列</button>
+    <div id="folder-progress" hidden>
+      <canvas id="folder-scope" role="img" aria-label="正在比对的声音波形"></canvas>
+      <div class="folder-readout">
+        <p class="folder-percent"><strong id="folder-percent">0%</strong><small class="folder-import-estimate">预计</small></p>
+        <p id="folder-progress-time"></p>
+      </div>
+      <div id="folder-meter" aria-hidden="true"><i></i></div>
+      <progress id="folder-progress-bar" class="visually-hidden" max="1" value="0" aria-label="当前构建阶段进度"></progress>
+      <progress id="folder-import-bar" max="1" value="0" aria-label="Premiere 导入预计进度" hidden></progress>
+      <div class="folder-progress-detail"><span id="folder-progress-stage"></span> <span id="folder-progress-file"></span></div>
+      <ol id="folder-phases" aria-label="同步进行到哪一步">
+        <li data-phase="read">听声音</li><li data-phase="clocks">对时钟</li><li data-phase="lock">对波形</li><li data-phase="import" data-host-text>进 Premiere</li>
+      </ol>
+    </div>
+    <div id="folder-tracks" hidden>
+      <div class="folder-map">
+        <div id="folder-track-names"></div>
+        <canvas id="folder-map" role="img" aria-label="所有片段在时间线上的位置"></canvas>
+      </div>
+      <p id="folder-map-tip"></p>
+    </div>
+    <button id="folder-cancel" type="button" hidden>取消</button>
+    <p id="work-status" data-host-text class="status" role="status" aria-live="polite">先在 Premiere 打开并保存一个工程。</p>
+    <button id="open-sync-result" type="button" hidden>打开生成的序列</button>
+    <section id="day-sections" aria-labelledby="day-sections-title" hidden>
+      <div class="day-head"><h3 id="day-sections-title">按时段</h3><button id="day-adjust" type="button" aria-expanded="false">调整</button></div>
+      <div class="gap-row day-only">
+        <label for="day-gap">停拍超过</label>
+        <input id="day-gap" type="number" min="1" max="720" step="5" value="30">
+        <span>分钟算新时段</span>
+        <button id="day-recut" type="button">重新分段</button>
+      </div>
+      <ol id="day-list"></ol>
+      <p class="hint" id="day-note"></p>
+    </section>
+    <p id="folder-imported-total" hidden></p>
+    <div id="folder-totals" class="folder-totals" hidden>
+      <p class="total-aligned"><strong id="folder-aligned">0</strong> 段已对齐</p>
+      <p class="total-review"><i></i>没把握，先按时间放好 <strong id="folder-unconfirmed">0</strong></p>
+      <p class="total-different" id="folder-different-row" hidden><i></i>同时在拍，但声音不同 <strong id="folder-different">0</strong></p>
+      <p class="total-alone" id="folder-alone-row" hidden><i></i>当时只有一个机位在录，不用处理 <strong id="folder-alone">0</strong></p>
+      <p id="folder-disconnected" hidden></p>
+    </div>
+    <button id="next-review" type="button" hidden>下一个待确认</button>
+    <details id="folder-review" open hidden><summary>没把握的片段（点名字就跳过去）</summary><ol id="folder-review-list"></ol></details>
+    <div id="folder-camera-results" aria-label="各机位结果" hidden></div>
+    <section id="folder-exports" aria-label="导出文件" hidden></section>
+    <button id="folder-restart" type="button" hidden>重新同步</button>
+  </section>
+  <details id="timeline-flow" class="card" open>
+    <summary>素材已经在时间线上？</summary>
+    <div class="inset">
+      <button id="sync-timeline" class="primary big-action" type="button">同步当前序列</button>
+      <p class="hint">同步好的版本会直接顶替当前序列，同步前的那条自动留作备份。</p>
+      <details id="simple-sections" hidden>
+        <summary>设置段落起点</summary>
+        <p class="hint">在 PR 时间线上选中一条画面，给新段起名。其他机位有对应分界时，也可以补录。</p>
+        <label for="first-anchor-title">第一个段落起点之前</label>
+        <input id="first-anchor-title" value="开场准备" maxlength="80">
+        <label for="new-anchor-title">从所选素材开始的段名</label>
+        <input id="new-anchor-title" placeholder="例如：接亲" maxlength="80">
+        <div class="grid two">
+          <button id="add-anchor" type="button">添加段落起点</button>
+          <button id="add-anchor-camera" type="button">补另一个机位的起点</button>
+        </div>
+        <ol id="anchor-list"></ol>
+        <button id="order-shoot-time" class="primary" type="button" disabled>同步并生成分段</button>
+      </details>
+    </div>
+  </details>
+  <details id="restore-scale" class="card" hidden>
+    <summary>复原画面大小</summary>
+    <div class="inset">
+      <p class="hint">代理换成原片并重新链接后用：比序列大、缩放还在 100% 以上的视频，按序列大小缩回去。会另外生成一条新序列，当前序列不改动。</p>
+      <p class="hint">开过「缩放为帧大小」的片段本来就会自适应，改完会偏小（脚本读不到这个开关）。</p>
+      <button id="restore-check" class="big-action" type="button">检查当前序列</button>
+      <p id="restore-status" class="status" role="status" aria-live="polite"></p>
+      <div id="restore-preview" hidden>
+        <div id="restore-files"></div>
+        <div id="restore-look" hidden><p>需要看一下：画面比例和序列不同，不会改</p><ul id="restore-look-list"></ul></div>
+        <details id="restore-untouched"><summary id="restore-untouched-title"></summary><ul id="restore-untouched-list"></ul></details>
+        <button id="restore-apply" class="big-action primary" type="button">确认，生成改好的新序列</button>
+      </div>
+    </div>
+  </details>
+  <details id="restore-color" class="card" hidden>
+    <summary>修复素材色彩空间</summary>
+    <div class="inset">
+      <p class="hint">手动导入 FCP7 XML 或旧版同步序列后，若 Log / HDR 素材在 Premiere 中丢失色彩空间标识（全部变成 Rec. 709），可一键重新读取原片色彩元数据并开启序列色彩管理。不改时间线位置，已手动覆盖色彩、挂 LUT 或代理的素材保持不动。</p>
+      <button id="restore-color-apply" class="big-action primary" type="button">修复当前序列色彩空间</button>
+      <p id="restore-color-status" class="status" role="status" aria-live="polite"></p>
+    </div>
+  </details>
+  <details id="setup" class="group">
+    <summary>引擎设置</summary>
+    <div class="inset">
+      <p class="hint">第一次使用需要指定 TimeSync 源代码目录和 Python 3（需装好 NumPy、SciPy、SoundFile、FFmpeg）。</p>
+      <div class="grid two">
+        <button type="button" id="pick-repo">选择 TimeSync 目录</button>
+        <button type="button" id="pick-python">选择 Python 3</button>
+      </div>
+      <p id="solver-status">未配置。</p>
+    </div>
+  </details>
+  <details id="advanced-tools" class="group">
+    <summary>更多工具</summary>
+    <div class="grid two inset">
+      <button id="sync-project" type="button">同步项目素材</button>
+      <button id="suggest-chapters" type="button">按画面空档分段</button>
+      <button id="scope-timeline" type="button">分析当前序列</button>
+      <button id="scope-project" type="button">分析项目素材</button>
+    </div>
+  <div id="workspace" hidden>
+    <section aria-labelledby="review-title">
+      <h2 id="review-title">素材与同步检查 <span class="count" id="material-count"></span></h2>
+      <label for="filter-media">搜索素材</label>
+      <input id="filter-media" placeholder="按名称、路径或轨道筛选" autocomplete="off">
+      <label for="items">选择一个片段</label>
+      <select id="items" size="5"></select>
+      <div class="row pager">
+        <button type="button" id="prev-page">上一页</button>
+        <span id="page-status"></span>
+        <button type="button" id="next-page">下一页</button>
+      </div>
+      <p id="selection-info"></p>
+      <div class="grid three">
+        <button type="button" id="include-item">选入本批</button>
+        <button type="button" id="use-reference">设为参照</button>
+        <button type="button" id="reset-analysis">清除指定</button>
+      </div>
+      <p id="analysis-selection" class="hint"></p>
+      <div id="timeline-controls" class="grid three" hidden>
+        <button type="button" id="jump-clip">定位所选片段</button>
+        <button type="button" id="nudge-left">草稿 −1 帧</button>
+        <button type="button" id="nudge-right">草稿 +1 帧</button>
+      </div>
+      <p id="manual-note" class="hint" hidden>逐帧偏移只写入草稿，不移动原时间线片段。</p>
+    </section>
+    <section id="chapter-controls" hidden aria-labelledby="chapter-title">
+      <h2 id="chapter-title">分段草稿</h2>
+      <label for="suggest-gap">画面空档（秒）</label>
+      <div class="grid two">
+        <input id="suggest-gap" type="number" min="1" max="3600" step="1" value="30">
+        <button id="rerun-chapters" type="button">重新建议分段</button>
+      </div>
+      <p class="hint">有画面时按画面空档分段；没有音频的画面也保留。片名和事件需要你确认，不会自动猜。</p>
+      <div class="grid three">
+        <button type="button" id="mark-in">记入点</button>
+        <button type="button" id="mark-out">记出点</button>
+        <button type="button" id="use-pr-range">取 PR 入出点</button>
+      </div>
+      <p id="marked-range" class="hint">还没有选区。</p>
+      <label for="chapter-name">段落名</label>
+      <input id="chapter-name" maxlength="80" placeholder="例如：接亲、仪式、敬酒、宴会">
+      <label for="chapter-category">分类</label>
+      <select id="chapter-category">
+        <option value="interview">接亲</option><option value="walkthrough">仪式</option>
+        <option value="review">需要你确认</option><option value="chapter">自定义章节</option>
+      </select>
+      <div class="grid two">
+        <button type="button" id="add-chapter">加入分段草稿</button>
+        <button type="button" id="edit-chapter" disabled>保存所选段落改名 / 分类</button>
+      </div>
+      <ol id="chapters"></ol>
+      <button id="apply-chapters" type="button" class="primary" disabled>在当前工程生成分段和总序列</button>
+    </section>
+    <section aria-labelledby="output-title">
+      <h2 id="output-title">导出草稿</h2>
+      <div class="grid two">
+        <button type="button" id="run-again">分析这份草稿</button>
+        <button type="button" id="export-plan" class="primary">保存草稿 JSON</button>
+      </div>
+      <div class="grid two">
+        <button type="button" id="undo">撤销上一步</button>
+        <button type="button" id="load-result">读取分析结果</button>
+      </div>
+      <div class="grid two">
+        <button type="button" id="export-chapters">生成分段与总序列 XML</button>
+        <button type="button" id="export-sync">生成同步序列 XML</button>
+      </div>
+      <button type="button" id="import-review" disabled>导入到空白复核工程</button>
+      <p class="hint" data-host-text>先生成 XML，再新建并保存空白 Premiere 工程。导入不会改源工程，也不会复制调色或特效。</p>
+    </section>
+  </div>
+  <details class="legacy">
+    <summary>旧版固定测试任务</summary>
+    <div class="inset">
+      <label for="folder">任务目录</label>
+      <input id="folder" placeholder="任务目录的绝对路径">
+      <label for="task">验证类型</label>
+      <select id="task"><option value="job">三机位片段 · 待复核</option><option value="audit">主参考抽检 · 通过波形复核的录音组</option></select>
+      <button id="send" type="button">导入并核对轨道</button>
+      <button id="check" type="button">重新回读并导出 WAV</button>
+      <pre id="status" data-host-text>连接 Premiere…</pre>
+    </div>
+  </details>
+  </details>
+<section><button type="button" id="export-diagnostic">导出诊断包</button><p class="hint">仅包含版本、环境、错误代码和匿名统计，不包含素材、工程或路径；不会自动上传。</p><p id="diagnostic-status" role="status"></p></section>
+</main>
+<script src="workbench-model.js?v=restore3"></script>
+<script src="workbench-runner.js?v=restore3"></script>
+<script src="stage.js?v=stage1"></script>
+<script src="simple-preview-config.js?v=folder2"></script>
+<script src="diagnostic-export.js"></script>
+<script src="workbench-panel.js?v=restore3"></script>
+<script src="panel.js"></script>
+</body>
+</html>

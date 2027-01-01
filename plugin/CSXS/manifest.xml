@@ -1,0 +1,44 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<ExtensionManifest Version="10.0" ExtensionBundleId="local.timesync.pr" ExtensionBundleVersion="2.0.7" ExtensionBundleName="TimeSync">
+  <ExtensionList>
+    <Extension Id="local.timesync.pr.panel" Version="2.0.7" />
+  </ExtensionList>
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="PPRO" Version="[23.0,99.9]" />
+    </HostList>
+    <LocaleList>
+      <Locale Code="All" />
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="11.0" />
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+  <DispatchInfoList>
+    <Extension Id="local.timesync.pr.panel">
+      <DispatchInfo>
+        <Resources>
+          <MainPath>./index.html</MainPath>
+          <ScriptPath>./host.jsx</ScriptPath>
+        </Resources>
+        <Lifecycle>
+          <AutoVisible>false</AutoVisible>
+        </Lifecycle>
+        <UI>
+          <Type>Panel</Type>
+          <Menu>TimeSync</Menu>
+          <Geometry>
+            <Size>
+              <Width>400</Width>
+              <Height>620</Height>
+            </Size>
+            <MinSize>
+              <Width>280</Width>
+              <Height>240</Height>
+            </MinSize>
+          </Geometry>
+        </UI>
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>
